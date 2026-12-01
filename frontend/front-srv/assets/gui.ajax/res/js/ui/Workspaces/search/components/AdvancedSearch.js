@@ -295,8 +295,8 @@ class AdvancedSearch extends Component {
         const kk = searchTools.SearchConstants
 
 
-        const {indexedContent = false, indexedMeta = []} = searchOptions;
-        const fNameLabel = getMessage(indexedContent?'searchengine.field.basenameOrContent' : 1);
+        const {indexedMeta = []} = searchOptions;
+        const fNameLabel = getMessage('searchengine.field.basenameOrContent');
         const tree = this.metaGroupsToTree(indexedMeta)
         const userFields = this.treeToFields(tree)
 

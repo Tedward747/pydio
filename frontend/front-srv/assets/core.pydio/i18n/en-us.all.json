@@ -2415,7 +2415,7 @@
     "other": "Enter a label"
   },
   "searchengine.field.basenameOrContent": {
-    "other": "Name/Content"
+    "other": "Global"
   },
   "searchengine.complete.group.saved": {
     "other": "Saved Searches"

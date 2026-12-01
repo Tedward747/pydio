@@ -32,48 +32,13 @@ class GridDashboard extends React.Component{
     getDefaultCards(){
         return [
             {
-                id:'quick.links',
-                componentClass:'AdminComponents.QuickLinks',
-                props:{},
-                defaultPosition:{
-                    x:0, y:0
-                }
-            },
-            {
-                id:'software.update',
-                componentClass:'AdminComponents.SoftwareUpdate',
-                defaultPosition:{
-                    x:0, y:1
-                }
-            },
-            {
-                id:'graph.files',
-                componentClass:'AdminComponents.FakeGraph',
-                defaultPosition:{
-                    x:0, y:2
-                },
-                props:{
-                    type:'files'
-                }
-            },
-            {
-                id:'graph.connections',
-                componentClass:'AdminComponents.FakeGraph',
-                defaultPosition:{
-                    x:4, y:2
-                },
-                props:{
-                    type:'connections'
-                }
-            },
-            {
                 id:'recent.logs',
                 componentClass:'AdminComponents.RecentLogs',
                 props:{
                     interval:60
                 },
                 defaultPosition:{
-                    x:0, y:3
+                    x:0, y:0
                 }
             }
         ];
@@ -103,7 +68,7 @@ class GridDashboard extends React.Component{
                     actions={[websiteButton]}
                 />
                 <DynamicGrid
-                    storeNamespace="AdminComponents.Grid"
+                    storeNamespace="AdminComponents.LogsGrid"
                     builderNamespaces={['AdminComponents']}
                     defaultCards={this.getDefaultCards()}
                     pydio={pydio}

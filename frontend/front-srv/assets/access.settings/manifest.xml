@@ -20,6 +20,7 @@
             <js className="AdminPlugins" file="plug/access.settings/res/dist/AdminPlugins.min.js" depends="React,AdminComponents,PydioComponents,PydioForm"/>
             <js className="AdminLogs" file="plug/access.settings/res/dist/AdminLogs.min.js" depends="React,PydioComponents"/>
             <js className="AdminScheduler" file="plug/access.settings/res/dist/AdminScheduler.min.js" depends="React,PydioForm,PydioComponents"/>
+            <js className="AdminSearch" file="plug/access.settings/res/dist/AdminSearch.min.js" depends="React"/>
             <js className="AdminServices" file="plug/access.settings/res/dist/AdminServices.min.js" depends="React"/>
 		</resources>
         <node_provider ajxpClass="SettingsNodeProvider" ajxpOptions="{}"/>

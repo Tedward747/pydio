@@ -165,6 +165,10 @@ func WithWeb(handler func(ctx context.Context) WebHandler) ServiceOption {
 				}
 			}
 
+			if custom, ok := h.(interface{ RegisterRoutes(*restful.WebService) }); ok {
+				custom.RegisterRoutes(ws)
+			}
+
 			wc := restful.NewContainer()
 			// Enable globally gzip,deflate encoding globally
 			wc.EnableContentEncoding(true)

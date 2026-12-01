@@ -195,6 +195,15 @@ var settingsNode = &rest.SettingsMenuResponse{
 					},
 				},
 				{
+					Key:         "search-engine",
+					Label:       "Search Engine",
+					Description: "Manage content indexing and refresh the Documents search index.",
+					Metadata: &rest.SettingsEntryMeta{
+						IconClass: "mdi mdi-magnify",
+						Component: "AdminSearch.SearchEngine",
+					},
+				},
+				{
 					Key:         "manager",
 					Label:       "ajxp_admin.menu.18",
 					Description: "ajxp_admin.menu.19",

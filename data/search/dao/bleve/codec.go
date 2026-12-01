@@ -2,6 +2,7 @@ package bleve
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,8 @@ import (
 
 	"github.com/pydio/cells/v4/common"
 	"github.com/pydio/cells/v4/common/nodes/meta"
+	"github.com/pydio/cells/v4/common/proto/idm"
+	"github.com/pydio/cells/v4/common/proto/service"
 	"github.com/pydio/cells/v4/common/proto/tree"
 	"github.com/pydio/cells/v4/common/utils/configx"
 
@@ -69,13 +72,13 @@ type Codec struct {
 	ResultContentFacetCount  int32
 
 	queryConfig     configx.Values
-	queryNSProvider *meta.NsProvider
+	queryNamespaces func() map[string]*idm.UserMetaNamespace
 }
 
 func NewQueryCodec(values configx.Values, provider *meta.NsProvider) *Codec {
 	return &Codec{
 		queryConfig:     values,
-		queryNSProvider: provider,
+		queryNamespaces: provider.Namespaces,
 	}
 }
 
@@ -197,9 +200,19 @@ func (b *Codec) BuildQuery(qu interface{}, offset, limit int32, sortFields strin
 
 	queryObject := qu.(*tree.Query)
 
+	namespaces := b.queryNamespaces()
 	boolean := bleve.NewBooleanQuery()
 	if term := queryObject.GetFileNameOrContent(); term != "" && term != "*" {
-		boolean.AddMust(bleve.NewDisjunctionQuery(b.makeBaseNameField(term, 5, ba), b.makeContentField(term, ca)))
+		fields := []query.Query{b.makeBaseNameField(term, 5, ba), b.makeContentField(term, ca)}
+		for _, name := range globalMetadataFields(namespaces) {
+			// Query the existing index field directly, without parsing user input
+			// as query syntax or changing how advanced filters are combined.
+			match := bleve.NewMatchQuery(term)
+			match.SetField("Meta." + name)
+			match.SetOperator(query.MatchQueryOperatorAnd)
+			fields = append(fields, match)
+		}
+		boolean.AddMust(bleve.NewDisjunctionQuery(fields...))
 	} else {
 		if term := queryObject.GetFileName(); term != "" && term != "*" {
 			boolean.AddMust(b.makeBaseNameField(term, 0, ba))
@@ -361,9 +374,11 @@ func (b *Codec) BuildQuery(qu interface{}, offset, limit int32, sortFields strin
 	dateFacet := b.makeDateTimeFacet("ModifTime")
 	searchRequest.AddFacet("Date", dateFacet)
 
-	nss := b.queryNSProvider.Namespaces()
-	for metaName := range b.queryNSProvider.IncludedIndexes() {
-		def, _ := nss[metaName].UnmarshallDefinition()
+	for metaName, ns := range namespaces {
+		if !ns.GetIndexable() {
+			continue
+		}
+		def, _ := ns.UnmarshallDefinition()
 		if def != nil && (def.GetType() == "integer" || def.GetType() == "boolean" || def.GetType() == "date") {
 			continue
 		}
@@ -379,6 +394,45 @@ func (b *Codec) BuildQuery(qu interface{}, offset, limit int32, sortFields strin
 
 	return searchRequest, nil, nil
 
+}
+
+// The index is shared, so only custom fields with unrestricted read policies
+// can be included implicitly. Node and workspace permissions still apply.
+func globalMetadataFields(namespaces map[string]*idm.UserMetaNamespace) []string {
+	var fields []string
+	for name, ns := range namespaces {
+		if !strings.HasPrefix(name, "usermeta-") || !ns.GetIndexable() {
+			continue
+		}
+		def, err := ns.UnmarshallDefinition()
+		if err != nil {
+			continue
+		}
+		switch def.GetType() {
+		case "string", "textarea", "tags", "choice", "css_label":
+		default:
+			continue
+		}
+
+		public := false
+		for _, policy := range ns.GetPolicies() {
+			if policy.GetAction() != service.ResourcePolicyAction_READ {
+				continue
+			}
+			if policy.GetEffect() != service.ResourcePolicy_allow {
+				public = false
+				break
+			}
+			if policy.GetSubject() == "*" {
+				public = true
+			}
+		}
+		if public {
+			fields = append(fields, name)
+		}
+	}
+	slices.Sort(fields)
+	return fields
 }
 
 func (b *Codec) GetModel(cfg configx.Values) (interface{}, bool) {

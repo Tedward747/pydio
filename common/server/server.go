@@ -73,13 +73,21 @@ type server struct {
 }
 
 func NewServer(ctx context.Context, s RawServer) Server {
+	return NewServerWithMetadata(ctx, s, nil)
+}
+
+// NewServerWithMetadata registers the server with the given initial metadata.
+func NewServerWithMetadata(ctx context.Context, s RawServer, metadata map[string]string) Server {
+	initial := maps.Clone(metadata)
+	if initial == nil {
+		initial = make(map[string]string)
+	}
+	initial[registry.MetaStatusKey] = string(registry.StatusStopped)
 	srv := &server{
 		S: s,
 		Opts: &Options{
-			Context: ctx,
-			Metadata: map[string]string{
-				registry.MetaStatusKey: string(registry.StatusStopped),
-			},
+			Context:  ctx,
+			Metadata: initial,
 		},
 	}
 

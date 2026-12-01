@@ -61,13 +61,13 @@ type Server struct {
 func NewServer(ctx context.Context, forkStart string) server.Server {
 	meta := make(map[string]string)
 	meta[runtime.NodeMetaForkStartTag] = "s:^" + forkStart + "$"
-	return server.NewServer(ctx, &Server{
+	return server.NewServerWithMetadata(ctx, &Server{
 		id:   "fork-" + uuid.New(),
 		name: "fork",
 		meta: meta,
 		ctx:  ctx,
 		s:    &ForkServer{name: forkStart},
-	})
+	}, meta)
 }
 
 func (s *Server) RawServe(*server.ServeOptions) (ii []registry.Item, e error) {

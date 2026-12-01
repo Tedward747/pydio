@@ -251,6 +251,9 @@ func (m *manager) ServeAll(oo ...server.ServeOption) {
 	eg := &errgroup.Group{}
 	ss := m.serversWithStatus(registry.StatusStopped)
 	for _, srv := range ss {
+		if searchDisabledAtStartup(srv) {
+			continue
+		}
 		func(srv server.Server) {
 			eg.Go(func() error {
 				return m.startServer(srv, oo...)
@@ -269,6 +272,14 @@ func (m *manager) ServeAll(oo ...server.ServeOption) {
 	} else {
 		go waitAndServe()
 	}
+}
+
+// Keep the stopped fork registered so an administrator can start it again later.
+func searchDisabledAtStartup(srv server.Server) bool {
+	name := common.ServiceGrpcNamespace_ + common.ServiceSearch
+	return srv.Type() == server.TypeFork &&
+		srv.Metadata()[runtime.NodeMetaForkStartTag] == "s:^"+name+"$" &&
+		config.Get("services", name, config.SearchServiceDisabledKey).Bool()
 }
 
 func (m *manager) StopAll() {

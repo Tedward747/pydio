@@ -11,6 +11,7 @@ const entries = {
     'AdminPlugins'     : './res/js/AdminPlugins/index.js',
     'AdminScheduler'   : './res/js/AdminScheduler/index.js',
     'AdminServices'    : './res/js/AdminServices/index.js',
+    'AdminSearch'      : './res/js/AdminSearch/index.js',
 }
 
 const config = configLoader(entries, path.resolve(__dirname, "res/dist"), CompressionPlugin)

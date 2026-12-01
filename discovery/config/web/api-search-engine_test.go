@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/pydio/cells/v4/common"
 	"github.com/pydio/cells/v4/common/auth/claim"
 	"github.com/pydio/cells/v4/common/config"
+	fileconfig "github.com/pydio/cells/v4/common/config/file"
 	"github.com/pydio/cells/v4/common/config/memory"
 	"github.com/pydio/cells/v4/common/registry"
 	"github.com/pydio/cells/v4/common/runtime"
@@ -115,5 +118,42 @@ func TestSaveSearchEngineSettingsKeepsOtherSettings(t *testing.T) {
 	cfg := config.Get(path...)
 	if cfg.Val("indexContent").Bool() || cfg.Val("plainTextExtensions").String() != "txt,md" || cfg.Val("contentAnalyzer").String() != "en" {
 		t.Fatal("settings were not saved or unrelated settings changed")
+	}
+}
+
+func TestSearchServicePreferenceSurvivesReload(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pydio.json")
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reload := func() {
+		store, err := fileconfig.New(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config.Register(store)
+	}
+	path := []string{"services", searchServiceName, config.SearchServiceDisabledKey}
+	reload()
+	if _, err := saveSearchServiceEnabled("tester", false); err != nil {
+		t.Fatal(err)
+	}
+	reload()
+	if !config.Get(path...).Bool() {
+		t.Fatal("turning search off did not survive reopening the config store")
+	}
+	undo, err := saveSearchServiceEnabled("tester", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Get(path...).Bool() {
+		t.Fatal("turning search on did not clear the disabled setting")
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	reload()
+	if !config.Get(path...).Bool() {
+		t.Fatal("a failed service request should restore the previous setting")
 	}
 }

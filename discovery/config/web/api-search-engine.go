@@ -196,7 +196,12 @@ func (h *Handler) UpdateSearchEngine(req *restful.Request, resp *restful.Respons
 			writeSearchEngineError(resp, http.StatusConflict, "Cannot identify a single Search Engine process")
 			return
 		}
-		if state.Running == (input.Action == manager.CommandStart) {
+		start := input.Action == manager.CommandStart
+		if state.Running == start {
+			if _, err := saveSearchServiceEnabled(claims.Name, start); err != nil {
+				service.RestError500(req, resp, err)
+				return
+			}
 			_ = resp.WriteAsJson(state)
 			return
 		}
@@ -205,10 +210,15 @@ func (h *Handler) UpdateSearchEngine(req *restful.Request, resp *restful.Respons
 			service.RestError503(req, resp, errors.New("service control is unavailable"))
 			return
 		}
+		restore, err := saveSearchServiceEnabled(claims.Name, start)
+		if err != nil {
+			service.RestError500(req, resp, err)
+			return
+		}
 		if err := b.PublishRaw(ctx, common.TopicRegistryCommand, []byte("cmd"), map[string]string{
 			"command": input.Action, "itemName": target,
 		}); err != nil {
-			service.RestError503(req, resp, err)
+			service.RestError503(req, resp, errors.Join(err, restore()))
 			return
 		}
 	}
@@ -257,4 +267,27 @@ func saveSearchSettings(user string, enabled bool, extensions string) error {
 		return err
 	}
 	return nil
+}
+
+// saveSearchServiceEnabled persists the startup preference before requesting a live change.
+func saveSearchServiceEnabled(user string, enabled bool) (restore func() error, err error) {
+	path := []string{"services", searchServiceName, config.SearchServiceDisabledKey}
+	value := config.Get(path...)
+	if value.Bool() == !enabled {
+		return func() error { return nil }, nil
+	}
+	old := value.Interface()
+	if err := config.Set(!enabled, path...); err != nil {
+		return nil, err
+	}
+	if err := config.Save(user, "Update Search Engine startup preference"); err != nil {
+		_ = config.Set(old, path...)
+		return nil, err
+	}
+	return func() error {
+		if err := config.Set(old, path...); err != nil {
+			return err
+		}
+		return config.Save(user, "Restore Search Engine startup preference after a failed request")
+	}, nil
 }

@@ -95,16 +95,18 @@ export function SearchEngine() {
     return (
         <section aria-label="Search Engine" style={{padding: '24px 32px', overflowY: 'auto', flex: 1}}>
             <h2>Search Engine</h2>
-            <p role="status">Service status: <strong>{liveStatus}</strong></p>
             <div style={{maxWidth: 480}}>
-                <Toggle label="Run Search Engine" toggled={!!(status && status.running)}
-                        disabled={locked || !status || !status.canControl}
-                        onToggle={(_, running) => {
-                            if (running || window.confirm('Stop the Search Engine? Search will be unavailable until it is started again.')) {
-                                run(running ? 'start' : 'stop')
-                            }
-                        }}/>
-                <p>This controls the running service. A container restart restores its normal startup behavior.</p>
+                <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
+                    <p role="status">Service status: <strong>{liveStatus}</strong></p>
+                    <Toggle aria-label="Search Engine service" style={{width: 'auto'}}
+                            toggled={!!(status && status.running)}
+                            disabled={locked || !status || !status.canControl}
+                            onToggle={(_, running) => {
+                                if (running || window.confirm('Turn off the Search Engine? Search will be unavailable until you turn it back on.')) {
+                                    run(running ? 'start' : 'stop')
+                                }
+                            }}/>
+                </div>
                 <FlatButton label="Refresh status" disabled={locked || dirty} onClick={load}/>
                 <hr/>
                 <Toggle label="Index Contents" toggled={enabled} disabled={locked || !status}

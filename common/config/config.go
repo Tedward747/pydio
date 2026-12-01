@@ -26,6 +26,9 @@ import (
 	"github.com/pydio/cells/v4/common/utils/configx"
 )
 
+// SearchServiceDisabledKey stores the Search Engine's startup preference.
+const SearchServiceDisabledKey = "disabled"
+
 var (
 	std Store
 )

@@ -25,6 +25,93 @@ const {PydioContextConsumer} = Pydio.requireLib('boot');
 import IconButtonMenu from '../menu/IconButtonMenu'
 
 
+// Update a CSS variable shared by the header and rows during the drag.
+// Save only on release so dragging does not rebuild the virtual file list.
+function ColumnResizeHandle({label, resize}) {
+    const drag = React.useRef(null);
+    const {variable, min, max, save} = resize;
+    const stop = (event) => event.stopPropagation();
+    const limit = (width) => Math.round(Math.min(max, Math.max(min, width)));
+
+    const start = (event) => {
+        if (event.button !== 0 || drag.current) return;
+        event.preventDefault();
+        stop(event);
+        const handle = event.currentTarget;
+        const cell = handle.parentElement;
+        const list = cell.closest('.material-list.table-mode');
+        if (!list) return;
+        drag.current = {
+            id: event.pointerId, list, x: event.clientX,
+            scroll: list.scrollLeft,
+            width: cell.getBoundingClientRect().width,
+            previous: list.style.getPropertyValue(variable)
+        };
+        handle.setPointerCapture(event.pointerId);
+    };
+    const move = (event) => {
+        const active = drag.current;
+        if (!active || event.pointerId !== active.id) return;
+        stop(event);
+        const offset = event.clientX - active.x + active.list.scrollLeft - active.scroll;
+        if (!active.moved && Math.abs(offset) < 2) return;
+        active.moved = true;
+        active.next = limit(active.width + offset);
+        active.list.style.setProperty(variable, active.next + 'px');
+    };
+    const end = (event, commit) => {
+        const active = drag.current;
+        if (!active || event.pointerId !== active.id) return;
+        stop(event);
+        drag.current = null;
+        if (!active.moved) return;
+        if (commit) {
+            save(active.next);
+        } else if (active.previous) {
+            active.list.style.setProperty(variable, active.previous);
+        } else {
+            active.list.style.removeProperty(variable);
+        }
+    };
+    const reset = (event) => {
+        stop(event);
+        const list = event.currentTarget.closest('.material-list.table-mode');
+        if (!list) return;
+        list.style.removeProperty(variable);
+        save(null);
+    };
+    const keyDown = (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === 'Home') {
+            reset(event);
+            return;
+        }
+        stop(event);
+        const cell = event.currentTarget.parentElement;
+        const list = cell.closest('.material-list.table-mode');
+        if (!list) return;
+        const width = limit(cell.getBoundingClientRect().width + (event.key === 'ArrowRight' ? 16 : -16));
+        list.style.setProperty(variable, width + 'px');
+        save(width);
+    };
+
+    return <span
+        role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
+        style={{position: 'absolute', top: 0, bottom: 0, right: 0, width: 10,
+            cursor: 'col-resize', touchAction: 'none', userSelect: 'none'}}
+        onPointerDown={start} onPointerMove={move}
+        onPointerUp={(event) => {move(event); end(event, true);}}
+        onPointerCancel={(event) => end(event, false)}
+        onLostPointerCapture={(event) => end(event, false)}
+        onClick={stop} onDoubleClick={reset} onKeyDown={keyDown}
+    >
+        <span aria-hidden={true} style={{position: 'absolute', top: 12, bottom: 12,
+            right: 4, borderRight: '1px solid currentColor', opacity: 0.35, pointerEvents: 'none'}}/>
+    </span>;
+}
+
+
 class SortColumns extends React.Component {
 
     constructor(props) {
@@ -84,7 +171,8 @@ class SortColumns extends React.Component {
 
         const entries = Object.keys(allKeys).map(key => {
             let data = allKeys[key];
-            let style = data['width']?{width:data['width']}:null;
+            const style = data.width ? {width: data.width, minWidth: data.minWidth} : null;
+            if (data.resize) style.position = 'relative';
             const {icon, className, isActive} = dataStatus(key, data)
             if(displayMode === 'menu') {
                 data['name'] = key;
@@ -109,7 +197,7 @@ class SortColumns extends React.Component {
                     className={className}
                     style={style}
                     onClick={ () => {this.onHeaderClick(key, callback)} }
-                >{data['label']}</span>);
+                >{data['label']}{data.resize && <ColumnResizeHandle label={data.label} resize={data.resize}/>}</span>);
             }
 
         })

@@ -202,6 +202,48 @@ class MainFilesList extends React.Component {
         pydio.user && pydio.user.setLayoutPreference('FSTemplate.' + prefName, value)
     }
 
+    fileColumnPrefsKey() {
+        return 'FilesList.ColumnWidths.' + (this.props.searchResults ? 'Search' : 'Workspace');
+    }
+
+    detailColumns(columns, style) {
+        const preference = this.fileColumnPrefsKey();
+        const savedWidths = this.getPrefValue(preference, {}) || {};
+        const tableKeys = {};
+        const listStyle = {...style};
+        // Match the existing detail-column defaults until a user resizes a column.
+        const defaults = {ajxp_label: 320, bytesize: 100, ajxp_modiftime: 170};
+
+        Object.keys(columns).forEach((key, index) => {
+            const column = columns[key];
+            const variable = '--pydio-file-column-' + index;
+            const min = key === 'ajxp_label' ? 160 : 64;
+            const max = 1600;
+            const saved = savedWidths[key];
+            if (Number.isFinite(saved)) {
+                listStyle[variable] = Math.max(min, Math.min(max, saved)) + 'px';
+            }
+            tableKeys[key] = {
+                ...column,
+                width: 'var(' + variable + ', ' + (column.width || (defaults[key] || 120) + 'px') + ')',
+                minWidth: key === 'ajxp_label' ? 'var(' + variable + ', 320px)' : undefined,
+                resize: {
+                    variable, min, max,
+                    save: (width) => {
+                        const widths = {...this.getPrefValue(preference, {})};
+                        if (width === null) {
+                            delete widths[key];
+                        } else {
+                            widths[key] = width;
+                        }
+                        this.setPrefValue(preference, widths);
+                    }
+                }
+            };
+        });
+        return {tableKeys, listStyle};
+    }
+
     componentDidMount() {
         const {dataModel, pydio, onDisplayModeChange} = this.props;
         // Hook to the central datamodel
@@ -822,7 +864,7 @@ class MainFilesList extends React.Component {
         if(dMode === 'detail'){
 
             elementHeight = SimpleList.HEIGHT_ONE_LINE;
-            tableKeys = columns;
+            ({tableKeys, listStyle: additionalStyle} = this.detailColumns(columns, additionalStyle));
 
         } else if(dMode === 'grid'){
 

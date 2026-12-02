@@ -52,7 +52,7 @@ const TableListEntry = (props) => {
     const meta = node.getMetadata();
     Object.keys(tableKeys).forEach((key) => {
         let data = tableKeys[key];
-        let style = data['width']?{width:data['width']}:null;
+        let style = data.width ? {width: data.width, minWidth: data.minWidth} : null;
         let value, rawValue;
         if(data.renderCell) {
             data['name'] = key;

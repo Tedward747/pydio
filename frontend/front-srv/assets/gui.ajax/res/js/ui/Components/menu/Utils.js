@@ -116,6 +116,7 @@ function itemsToMenu(items, closeMenuCallback, subItemsOnly = false, menuProps =
                 insetChildren={inset}
                 leftIcon={leftIcon}
                 rightIcon={rightIcon}
+                href={item.href}
                 onClick={payload}
                 menuItems={subItems}
             />

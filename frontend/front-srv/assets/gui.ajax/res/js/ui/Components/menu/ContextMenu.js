@@ -24,6 +24,7 @@ const {Component, createRef} = require('react');
 import ContextMenuModel from 'pydio/model/context-menu'
 import Utils from './Utils'
 import PopupMenu from './PopupMenu'
+import {originalFileUrl, windowsShareParts} from './WindowsShare'
 
 const dims = {
     MENU_ITEM_HEIGHT: 32, //48 if not display:compact
@@ -83,7 +84,63 @@ class ContextMenu extends Component{
 
     computeMenuItems(context){
         let actions = this.props.pydio.Controller.getContextActions(context, ['inline', 'info_panel', 'info_panel_share']);
-        return Utils.pydioActionsToItems(actions);
+        const items = Utils.pydioActionsToItems(actions);
+        if (context === 'selectionContext' && actions.some(action => action.action_id === 'download')) {
+            const shareItems = this.windowsShareItems();
+            if (shareItems.length) {
+                if (items.length) items.push({separator:true});
+                items.push(...shareItems);
+            }
+        }
+        return items;
+    }
+
+    windowsShareItems() {
+        const {pydio} = this.props;
+        if (!pydio.user || pydio.UI.MOBILE_EXTENSIONS || pydio.Parameters.has('MINISITE')) {
+            return [];
+        }
+        const [node, ...others] = pydio.getContextHolder().getSelectedNodes();
+        if (!node || others.length || !node.isLeaf() || node.isRecycle()) {
+            return [];
+        }
+        const path = node.getPath();
+        if (path.toLowerCase().startsWith('/recycle_bin/')) {
+            return [];
+        }
+        const meta = node.getMetadata();
+        const repoId = meta.get('repository_id') || pydio.user.getActiveRepository();
+        const workspace = pydio.user.getRepositoriesList().get(repoId);
+        if (!workspace || workspace.getAccessType() !== 'gateway' || workspace.getOwner()) {
+            return [];
+        }
+
+        const key = 'WindowsSharePaths.' + workspace.getId();
+        const root = pydio.user.getLayoutPreference(key, '');
+        const href = originalFileUrl(root, path);
+        const items = [];
+        if (href) {
+            items.push({text:'Open original', iconClassName:'mdi mdi-open-in-new', href});
+        }
+        items.push({
+            text:'Set Windows share path…',
+            iconClassName:'mdi mdi-folder-network-outline',
+            payload:() => pydio.UI.openComponentInModal('PydioReactUI', 'PromptDialog', {
+                dialogTitle: 'Windows share path for ' + workspace.getLabel(),
+                legendId: 'Enter the Windows network path to the root of this workspace. Leave it blank to remove the mapping.',
+                fieldLabelId: 'Windows share path',
+                defaultValue: root,
+                submitValue: value => {
+                    const parts = windowsShareParts(value);
+                    if (value.trim() && !parts) {
+                        pydio.UI.displayMessage('ERROR', 'Enter a Windows network path with a server and share name.');
+                        return;
+                    }
+                    pydio.user.setLayoutPreference(key, parts ? '\\\\' + parts.join('\\') : '');
+                }
+            })
+        });
+        return items;
     }
 
     computeVisiblePosition(position, items){

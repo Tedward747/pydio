@@ -54,7 +54,7 @@ func TestPDFContentIndexing(t *testing.T) {
 	if err := index.Index(node.Uuid, node); err != nil {
 		t.Fatal(err)
 	}
-	for _, term := range []string{"native", "orchard"} {
+	for _, term := range []string{"native", "orchard", "blueberry"} {
 		query := bleve.NewMatchQuery(term)
 		query.SetField("TextContent")
 		result, err := index.Search(bleve.NewSearchRequest(query))

@@ -19,6 +19,7 @@ const (
 	maxPDFTextBytes   = 4 << 20
 	maxPageImageBytes = 8 << 20
 	maxOCRPages       = 100
+	minNativePDFChars = 48
 	pdfIndexTimeout   = 90 * time.Second
 	ocrPageTimeout    = 10 * time.Second
 )
@@ -55,7 +56,7 @@ func extractPDFText(ctx context.Context, input io.Reader) (string, error) {
 	attempted := 0
 	if len(raw) > 0 {
 		for i, page := range pages {
-			if strings.ContainsFunc(page, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }) {
+			if hasEnoughNativePDFText(page) {
 				continue
 			}
 			if ctx.Err() != nil {
@@ -73,7 +74,11 @@ func extractPDFText(ctx context.Context, input io.Reader) (string, error) {
 				ocrErr = err
 				continue
 			}
-			pages[i] = text
+			native, scanned := strings.TrimSpace(page), strings.TrimSpace(text)
+			if scanned != "" && scanned != native {
+				// Keep selectable text even if OCR misses or misreads it.
+				pages[i] = strings.TrimSpace(native + "\n" + scanned)
+			}
 		}
 	}
 
@@ -88,6 +93,21 @@ func extractPDFText(ctx context.Context, input io.Reader) (string, error) {
 		ocrErr = errPDFOutputLimit
 	}
 	return result, ocrErr
+}
+
+// A page number, header or short stamp can be selectable on a scanned page.
+// Treat sparse selectable text as a reason to try OCR, not to skip it.
+func hasEnoughNativePDFText(page string) bool {
+	count := 0
+	for _, r := range page {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			count++
+			if count >= minNativePDFChars {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func extractScannedPDFPage(ctx context.Context, path string, page int) (string, error) {

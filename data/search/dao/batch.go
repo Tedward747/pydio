@@ -195,6 +195,20 @@ func (b *Batch) LoadIndexableNode(indexNode *tree.IndexableNode, excludes map[st
 				}
 				_ = reader.Close()
 			}
+		} else if indexNode.Extension == "pdf" {
+			// Preserve filename and metadata search even if extraction fails.
+			ctx, cancel := context.WithTimeout(b.ctx, pdfIndexTimeout)
+			if reader, err := b.getStdRouter().GetObject(ctx, &tree.Node{Path: indexNode.GetPath()}, &models.GetRequestData{Length: -1}); err == nil {
+				text, extractErr := extractPDFText(ctx, reader)
+				_ = reader.Close()
+				indexNode.TextContent = text
+				if extractErr != nil {
+					log.Logger(b.ctx).Warn("PDF content indexing incomplete", indexNode.ZapUuid(), zap.Error(extractErr))
+				}
+			} else {
+				log.Logger(b.ctx).Warn("PDF content could not be read", indexNode.ZapUuid(), zap.Error(err))
+			}
+			cancel()
 		} else if slices.ContainsFunc(exts, func(s string) bool {
 			return strings.ToLower(strings.TrimSpace(s)) == indexNode.Extension
 		}) {

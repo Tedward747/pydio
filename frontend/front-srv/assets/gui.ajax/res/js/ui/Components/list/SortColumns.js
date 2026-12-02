@@ -23,13 +23,62 @@ import React from "react";
 import Pydio from "pydio";
 const {PydioContextConsumer} = Pydio.requireLib('boot');
 import IconButtonMenu from '../menu/IconButtonMenu'
+import {plainTableCellValue} from './TableListEntry';
+
+
+function fitColumnWidth(header, list, columnKey, column, getColumnNodes, max) {
+    const selector = '.material-list-entry .cell-' + CSS.escape(columnKey);
+    const cells = Array.from(list.querySelectorAll(selector));
+    const sample = cells[0];
+    const copies = [header, ...cells].map(cell => {
+        const copy = cell.cloneNode(true);
+        const handle = copy.querySelector('[role="separator"]');
+        if (handle) handle.remove();
+        Object.assign(copy.style, {
+            position: 'fixed', top: '0', left: '0', width: 'max-content', minWidth: '0',
+            maxWidth: 'none', visibility: 'hidden', pointerEvents: 'none'
+        });
+        cell.parentElement.appendChild(copy);
+        return copy;
+    });
+    let widest = 0;
+    try {
+        copies.forEach((copy, index) => {
+            // Leave room for the divider on the header.
+            widest = Math.max(widest, copy.getBoundingClientRect().width + (index === 0 ? 10 : 0));
+        });
+    } finally {
+        copies.forEach(copy => copy.remove());
+    }
+
+    // Large lists render only some rows. Include the loaded values for text
+    // columns as well, rather than sizing to the part currently on screen.
+    const filename = columnKey === 'ajxp_label';
+    if (sample && getColumnNodes && (filename || !column.renderCell) && widest < max) {
+        const style = getComputedStyle(sample);
+        const canvas = document.createElement('canvas').getContext('2d');
+        if (canvas) {
+            canvas.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+            const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+            const icon = filename ? 52 : 0;
+            for (const node of getColumnNodes()) {
+                const value = filename ? node.getLabel() : plainTableCellValue(node, columnKey);
+                if (typeof value !== 'string' && typeof value !== 'number') continue;
+                const line = String(value).replace(/[ \t\r\n\f]+/g, ' ').trim();
+                widest = Math.max(widest, canvas.measureText(line).width + padding + icon);
+                if (widest >= max) break;
+            }
+        }
+    }
+    return Math.ceil(widest);
+}
 
 
 // Update a CSS variable shared by the header and rows during the drag.
 // Save only on release so dragging does not rebuild the virtual file list.
-function ColumnResizeHandle({label, resize}) {
+function ColumnResizeHandle({columnKey, column, getColumnNodes}) {
     const drag = React.useRef(null);
-    const {variable, min, max, save} = resize;
+    const {variable, min, max, save} = column.resize;
     const stop = (event) => event.stopPropagation();
     const limit = (width) => Math.round(Math.min(max, Math.max(min, width)));
 
@@ -80,9 +129,22 @@ function ColumnResizeHandle({label, resize}) {
         list.style.removeProperty(variable);
         save(null);
     };
+    const autoFit = (event) => {
+        stop(event);
+        const header = event.currentTarget.parentElement;
+        const list = header.closest('.material-list.table-mode');
+        if (!list) return;
+        const width = limit(fitColumnWidth(header, list, columnKey, column, getColumnNodes, max));
+        list.style.setProperty(variable, width + 'px');
+        save(width);
+    };
     const keyDown = (event) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'Enter'].includes(event.key)) return;
         event.preventDefault();
+        if (event.key === 'Enter') {
+            autoFit(event);
+            return;
+        }
         if (event.key === 'Home') {
             reset(event);
             return;
@@ -97,14 +159,14 @@ function ColumnResizeHandle({label, resize}) {
     };
 
     return <span
-        role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
+        role="separator" aria-orientation="vertical" aria-label={column.label} tabIndex={0}
         style={{position: 'absolute', top: 0, bottom: 0, right: 0, width: 10,
             cursor: 'col-resize', touchAction: 'none', userSelect: 'none'}}
         onPointerDown={start} onPointerMove={move}
         onPointerUp={(event) => {move(event); end(event, true);}}
         onPointerCancel={(event) => end(event, false)}
         onLostPointerCapture={(event) => end(event, false)}
-        onClick={stop} onDoubleClick={reset} onKeyDown={keyDown}
+        onClick={stop} onDoubleClick={autoFit} onKeyDown={keyDown}
     >
         <span aria-hidden={true} style={{position: 'absolute', top: 12, bottom: 12,
             right: 4, borderRight: '1px solid currentColor', opacity: 0.35, pointerEvents: 'none'}}/>
@@ -138,7 +200,7 @@ class SortColumns extends React.Component {
                 controller.notify('actions_refreshed');
             }
         };
-        const {pydio, tableKeys, sortingInfo} = this.props;
+        const {pydio, tableKeys, sortingInfo, getColumnNodes} = this.props;
         const {expandMore} = this.state;
 
         const dataStatus = (key, data) => {
@@ -197,7 +259,7 @@ class SortColumns extends React.Component {
                     className={className}
                     style={style}
                     onClick={ () => {this.onHeaderClick(key, callback)} }
-                >{data['label']}{data.resize && <ColumnResizeHandle label={data.label} resize={data.resize}/>}</span>);
+                >{data['label']}{data.resize && <ColumnResizeHandle columnKey={key} column={data} getColumnNodes={getColumnNodes}/>}</span>);
             }
 
         })

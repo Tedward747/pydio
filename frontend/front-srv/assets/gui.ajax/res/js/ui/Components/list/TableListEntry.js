@@ -27,6 +27,21 @@ import {DragDropListEntry} from './ListEntry'
 import {withNodeListenerEntry} from './withNodeListenerEntry'
 
 
+// Also used for auto-fit when the row is loaded but not currently rendered.
+export function plainTableCellValue(node, key) {
+    const meta = node.getMetadata();
+    if (key === 'ajxp_modiftime') {
+        const date = moment(parseFloat(meta.get(key)) * 1000);
+        const calendar = date.calendar();
+        return calendar.indexOf('/') > -1 ? date.fromNow() : calendar;
+    }
+    if (key === 'bytesize') {
+        return parseInt(meta.get(key)) ? PathUtils.roundFileSize(parseInt(meta.get(key))) : '-';
+    }
+    return meta.get(key);
+}
+
+
 /**
  * Specific list entry rendered as a table row. Not a real table, CSS used.
  */
@@ -53,27 +68,8 @@ const TableListEntry = (props) => {
     Object.keys(tableKeys).forEach((key) => {
         let data = tableKeys[key];
         let style = data.width ? {width: data.width, minWidth: data.minWidth} : null;
-        let value, rawValue;
-        if(data.renderCell) {
-            data['name'] = key;
-            value = data.renderCell(node, data);
-        }else if(key === 'ajxp_modiftime') {
-            let mDate = moment(parseFloat(meta.get('ajxp_modiftime')) * 1000);
-            let dateString = mDate.calendar();
-            if (dateString.indexOf('/') > -1) {
-                dateString = mDate.fromNow();
-            }
-            value = dateString;
-        } else if(key === 'bytesize'){
-            if(parseInt(meta.get(key))){
-                value = PathUtils.roundFileSize(parseInt(meta.get(key)));
-            } else{
-                value = "-"
-            }
-        }else{
-            value = meta.get(key);
-        }
-        rawValue = meta.get(key);
+        const value = data.renderCell ? data.renderCell(node, {...data, name: key}) : plainTableCellValue(node, key);
+        const rawValue = meta.get(key);
         let ref = null;
         if(firstKey){
             ref = renameRef

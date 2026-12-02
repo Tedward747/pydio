@@ -1194,6 +1194,7 @@ let SimpleList = createReactClass({
             const {sortingInfo, loading} = this.state;
             toolbar = <TableListHeader
                 tableKeys={finalKeys}
+                getColumnNodes={() => this.state.elements.filter(entry => entry.node && !entry.parent).map(entry => entry.node)}
                 loading={loading}
                 reload={this.reload}
                 ref="loading_indicator"
